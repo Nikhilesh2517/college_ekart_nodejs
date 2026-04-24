@@ -22,12 +22,41 @@ const normalizeProduct = (product) => {
     images,
     originalPrice: product.original_price,
     sellerName: product.seller_name,
+    sellerId: product.seller_id ?? product.user_id,
     sellerRating: product.seller_rating,
     sellerEmail: product.seller_email,
     sellerAvatar: product.seller_avatar,
     sellerUniversity: product.seller_university,
+    sellerVerified: Boolean(product.seller_verified),
+    sellerMemberSince: product.seller_member_since,
+    sellerSales: product.seller_sales,
     savedCount: product.saved_count,
   };
+};
+
+const getMarketplaceStats = async (req, res) => {
+  try {
+    const [[userStats], [listingStats], [tradeStats], [categoryRows]] = await Promise.all([
+      pool.query('SELECT COUNT(*) as total FROM users'),
+      pool.query('SELECT COUNT(*) as total FROM products WHERE status = "active"'),
+      pool.query('SELECT COUNT(*) as total, COALESCE(SUM(amount), 0) as value FROM orders WHERE status = "completed"'),
+      pool.query('SELECT category, COUNT(*) as total FROM products WHERE status = "active" GROUP BY category')
+    ]);
+
+    res.json({
+      activeUsers: userStats[0].total,
+      activeListings: listingStats[0].total,
+      successfulTrades: tradeStats[0].total,
+      moneySaved: Number(tradeStats[0].value || 0),
+      categories: categoryRows.reduce((acc, row) => {
+        acc[row.category] = row.total;
+        return acc;
+      }, {})
+    });
+  } catch (error) {
+    console.error('Get marketplace stats error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
 };
 
 const getProducts = async (req, res) => {
@@ -59,7 +88,7 @@ const getProducts = async (req, res) => {
     }
     
     if (condition) {
-      query += ' AND p.condition = ?';
+      query += ' AND p.`condition` = ?';
       params.push(condition);
     }
     
@@ -135,8 +164,11 @@ const getProductById = async (req, res) => {
     await pool.query('UPDATE products SET views = views + 1 WHERE id = ?', [id]);
     
     const [products] = await pool.query(
-      `SELECT p.*, u.full_name as seller_name, u.email as seller_email, u.rating as seller_rating,
-              u.avatar as seller_avatar, u.university as seller_university
+      `SELECT p.*, u.id as seller_id, u.full_name as seller_name, u.email as seller_email,
+              u.rating as seller_rating, u.avatar as seller_avatar, u.university as seller_university,
+              u.is_verified as seller_verified, u.created_at as seller_member_since,
+              (SELECT COUNT(*) FROM orders WHERE seller_id = u.id AND status = "completed") as seller_sales,
+              (SELECT COUNT(*) FROM saved_items WHERE product_id = p.id) as saved_count
        FROM products p
        JOIN users u ON p.user_id = u.id
        WHERE p.id = ?`,
@@ -173,7 +205,7 @@ const createProduct = async (req, res) => {
     
     const [result] = await connection.query(
       `INSERT INTO products (user_id, title, description, price, original_price, 
-        category, condition, location, images)
+        category, \`condition\`, location, images)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [req.user.id, title, description, price, originalPrice, category, condition, location, JSON.stringify(images)]
     );
@@ -209,10 +241,21 @@ const updateProduct = async (req, res) => {
     const updates = [];
     const params = [];
     
-    Object.keys(req.body).forEach(key => {
-      if (key !== 'images') {
-        updates.push(`${key} = ?`);
-        params.push(req.body[key]);
+    const allowedUpdates = {
+      title: 'title',
+      description: 'description',
+      price: 'price',
+      originalPrice: 'original_price',
+      category: 'category',
+      condition: '`condition`',
+      location: 'location',
+      status: 'status'
+    };
+
+    Object.entries(allowedUpdates).forEach(([bodyKey, column]) => {
+      if (Object.prototype.hasOwnProperty.call(req.body, bodyKey)) {
+        updates.push(`${column} = ?`);
+        params.push(req.body[bodyKey] === '' ? null : req.body[bodyKey]);
       }
     });
     
@@ -323,6 +366,7 @@ const getSavedProducts = async (req, res) => {
 };
 
 module.exports = {
+  getMarketplaceStats,
   getProducts,
   getProductById,
   createProduct,

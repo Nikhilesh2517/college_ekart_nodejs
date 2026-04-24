@@ -4,6 +4,7 @@ const { protect, verifyEmail } = require('../middleware/auth');
 const { uploadProductImages } = require('../middleware/upload');
 const { validate, productValidation } = require('../middleware/validation');
 const {
+  getMarketplaceStats,
   getProducts,
   getProductById,
   createProduct,
@@ -15,20 +16,15 @@ const {
   getSavedProducts
 } = require('../controllers/productController');
 
-// Public routes
 router.get('/', getProducts);
+router.get('/stats/summary', getMarketplaceStats);
+router.get('/user/me', protect, verifyEmail, getUserProducts);
+router.get('/saved/all', protect, verifyEmail, getSavedProducts);
+router.post('/', protect, verifyEmail, uploadProductImages, validate(productValidation), createProduct);
+router.put('/:id', protect, verifyEmail, updateProduct);
+router.delete('/:id', protect, verifyEmail, deleteProduct);
+router.post('/:id/save', protect, verifyEmail, saveProduct);
+router.delete('/:id/save', protect, verifyEmail, unsaveProduct);
 router.get('/:id', getProductById);
-
-// Protected routes
-router.use(protect);
-router.use(verifyEmail);
-
-router.post('/', uploadProductImages, validate(productValidation), createProduct);
-router.put('/:id', updateProduct);
-router.delete('/:id', deleteProduct);
-router.get('/user/me', getUserProducts);
-router.post('/:id/save', saveProduct);
-router.delete('/:id/save', unsaveProduct);
-router.get('/saved/all', getSavedProducts);
 
 module.exports = router;

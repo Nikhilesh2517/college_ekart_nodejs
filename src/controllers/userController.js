@@ -36,34 +36,41 @@ const getProfile = async (req, res) => {
 
 const updateProfile = async (req, res) => {
   try {
-    const { full_name, phone, location, university, course, year_of_study } = req.body;
+    const { full_name, phone, location, university, course, student_id, year_of_study } = req.body;
     
     const updates = [];
     const params = [];
     
-    if (full_name) {
+    if (Object.prototype.hasOwnProperty.call(req.body, 'full_name') && !String(full_name || '').trim()) {
+      return res.status(400).json({ message: 'Full name is required' });
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body, 'full_name')) {
       updates.push('full_name = ?');
-      params.push(full_name);
+      params.push(String(full_name).trim());
     }
-    if (phone) {
+    if (Object.prototype.hasOwnProperty.call(req.body, 'phone')) {
       updates.push('phone = ?');
-      params.push(phone);
+      params.push(phone || null);
     }
-    if (location) {
+    if (Object.prototype.hasOwnProperty.call(req.body, 'location')) {
       updates.push('location = ?');
-      params.push(location);
+      params.push(location || null);
     }
-    if (university) {
+    if (Object.prototype.hasOwnProperty.call(req.body, 'university')) {
       updates.push('university = ?');
-      params.push(university);
+      params.push(university || null);
     }
-    if (course) {
+    if (Object.prototype.hasOwnProperty.call(req.body, 'course')) {
       updates.push('course = ?');
-      params.push(course);
+      params.push(course || null);
     }
-    if (year_of_study) {
+    if (Object.prototype.hasOwnProperty.call(req.body, 'student_id')) {
+      updates.push('student_id = ?');
+      params.push(student_id || null);
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body, 'year_of_study')) {
       updates.push('year_of_study = ?');
-      params.push(year_of_study);
+      params.push(year_of_study || null);
     }
     
     if (updates.length > 0) {
@@ -72,7 +79,9 @@ const updateProfile = async (req, res) => {
     }
     
     const [updatedUser] = await pool.query(
-      'SELECT id, full_name, email, university, course, phone, location, avatar FROM users WHERE id = ?',
+      `SELECT id, full_name, email, university, course, student_id, year_of_study,
+              phone, location, avatar, rating, is_verified, created_at
+       FROM users WHERE id = ?`,
       [req.user.id]
     );
     

@@ -81,7 +81,7 @@ const initDatabase = async () => {
         price DECIMAL(10,2) NOT NULL,
         original_price DECIMAL(10,2),
         category VARCHAR(50),
-        condition VARCHAR(50),
+        \`condition\` VARCHAR(50),
         location VARCHAR(255),
         images JSON,
         views INT DEFAULT 0,
@@ -165,6 +165,34 @@ const initDatabase = async () => {
         FOREIGN KEY (reviewee_id) REFERENCES users(id),
         FOREIGN KEY (order_id) REFERENCES orders(id),
         UNIQUE KEY unique_review (order_id, reviewer_id)
+      )
+      `);
+
+      await connection.query(`
+      CREATE TABLE IF NOT EXISTS contact_messages (
+        id INT PRIMARY KEY AUTO_INCREMENT,
+        name VARCHAR(100) NOT NULL,
+        email VARCHAR(100) NOT NULL,
+        subject VARCHAR(200) NOT NULL,
+        message TEXT NOT NULL,
+        status ENUM('new', 'reviewed', 'closed') DEFAULT 'new',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+      `);
+
+      await connection.query(`
+      CREATE TABLE IF NOT EXISTS reports (
+        id INT PRIMARY KEY AUTO_INCREMENT,
+        reporter_id INT NOT NULL,
+        product_id INT,
+        reason VARCHAR(100) NOT NULL,
+        description TEXT,
+        status ENUM('open', 'reviewed', 'closed') DEFAULT 'open',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL,
+        INDEX idx_reports_status (status),
+        INDEX idx_reports_product (product_id)
       )
       `);
     

@@ -22,17 +22,37 @@ uploadDirs.forEach(dir => {
 const startServer = async () => {
   try {
     await initDatabase();
-    await testConnection();
+    const isDatabaseConnected = await testConnection();
+    if (!isDatabaseConnected) {
+      throw new Error('Database connection test failed');
+    }
 
-    app.listen(PORT, () => {
+    const server = app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
       console.log(`Environment: ${process.env.NODE_ENV}`);
       console.log(`API URL: http://localhost:${PORT}/api`);
     });
+
+    server.on('error', (error) => {
+      console.error('Failed to start server:', formatStartupError(error));
+      process.exit(1);
+    });
   } catch (error) {
-    console.error('Failed to start server:', error.message);
+    console.error('Failed to start server:', formatStartupError(error));
     process.exit(1);
   }
+};
+
+const formatStartupError = (error) => {
+  if (error?.code === 'EADDRINUSE') {
+    return `Port ${PORT} is already in use`;
+  }
+
+  if (error?.errors?.length) {
+    return error.errors.map(item => item.message).join('; ');
+  }
+
+  return error?.message || error?.code || String(error);
 };
 
 startServer();
