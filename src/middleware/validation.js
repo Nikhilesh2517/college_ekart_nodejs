@@ -39,12 +39,31 @@ const loginValidation = [
 
 // Product validations
 const productValidation = [
-  body('title').trim().notEmpty().withMessage('Title is required').isLength({ min: 3, max: 200 }),
+  body('title')
+    .trim()
+    .notEmpty()
+    .withMessage('Title is required')
+    .bail()
+    .isLength({ min: 3, max: 200 })
+    .withMessage('Title must be between 3 and 200 characters'),
   body('description').optional().trim().isLength({ max: 2000 }),
-  body('price').isFloat({ min: 0 }).withMessage('Price must be a positive number'),
-  body('originalPrice').optional().isFloat({ min: 0 }),
+  body('price')
+    .notEmpty()
+    .withMessage('Price is required')
+    .bail()
+    .isFloat({ min: 0.01 })
+    .withMessage('Price must be a positive number'),
+  body('originalPrice')
+    .optional({ nullable: true, checkFalsy: true })
+    .isFloat({ min: 0.01 })
+    .withMessage('Original price must be a positive number'),
   body('category').optional().trim(),
-  body('condition').isIn(['Like New', 'Excellent', 'Good', 'Fair']).withMessage('Invalid condition'),
+  body('condition')
+    .notEmpty()
+    .withMessage('Condition is required')
+    .bail()
+    .isIn(['Like New', 'Excellent', 'Good', 'Fair'])
+    .withMessage('Invalid condition'),
   body('location').optional().trim(),
 ];
 
